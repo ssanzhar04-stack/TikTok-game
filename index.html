@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Битва команд — TikTok Live</title>
+<!--LIVE-->
+<style>
+:root{--bg:#0b0b14;--fg:#fff;--panel:rgba(0,0,0,.5);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#wrap{position:relative;height:100%;max-width:520px;margin:0 auto}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#ctl{position:absolute;left:0;right:0;bottom:6px;display:flex;gap:5px;justify-content:center;flex-wrap:wrap;padding:0 6px}
+button{background:var(--panel);color:var(--fg);border:1px solid rgba(255,255,255,.3);border-radius:9px;padding:7px 9px;font-weight:700;font-size:12px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="cv"></canvas>
+<div id="ctl">
+<button id="tm">Команда: 🩷 розовые</button>
+<button data-c="5">🌹 5</button><button data-c="20">⚡ 20</button><button data-c="100">❄️ 100</button><button data-c="500">💥 500</button><button data-c="2000">🏆 2000</button>
+<button id="auto">🤖 Авто</button><button id="rst">↺</button>
+</div>
+</div>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');let W,H;
+function rs(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=cv.width=r.width*d;H=cv.height=r.height*d;}
+addEventListener('resize',rs);rs();
+const S={pos:.5,vel:0,sc:[0,0],likes:[0,0],fx:[],shake:0,flash:0,win:-1,winT:0,names:['РОЗОВЫЕ','ГОЛУБЫЕ'],auto:false,boost:[0,0],frz:[0,0],ban:'',banT:0,feed:[],live:false};
+let tsel=0;
+const crowd=[];for(let i=0;i<40;i++)crowd.push({x:Math.random(),h:.04+Math.random()*.06,s:Math.random()*6});
+
+function like(t,n){if(S.win>=0||S.frz[t]>0)return;n=Math.min(n,10);S.likes[t]+=n;
+  S.vel+=(t?-1:1)*.0016*n*(S.boost[t]>0?2:1);S.fx.push({t,x:t?.8:.2,y:.5,l:1,c:1});}
+function gift(t,coins,name,user){
+  if(S.win>=0)return;const d=t?-1:1;let b='';
+  if(coins>=1000){S.pos=t?.02:.98;b='🏆 МГНОВЕННАЯ ПОБЕДА';S.shake=30;}
+  else if(coins>=200){S.vel+=d*.06;S.shake=26;b='💥 МЕГА-УДАР';}
+  else if(coins>=50){S.frz[1-t]=4;S.vel+=d*.03;S.shake=14;b='❄️ ЗАМОРОЗКА СОПЕРНИКА';}
+  else if(coins>=10){S.boost[t]=8;S.vel+=d*.025;S.shake=10;b='⚡ ЛАЙКИ x2 НА 8 СЕК';}
+  else{S.vel+=d*.003*Math.max(coins,1);S.shake=6;}
+  S.flash=1;if(b){S.ban=b;S.banT=2;}
+  S.feed.unshift({t,s:(user?user+': ':'')+(name||'подарок')+' ('+coins+')',l:4});S.feed.length=Math.min(S.feed.length,3);
+  for(let i=0;i<Math.min(coins,12);i++)S.fx.push({t,x:(t?.6:.1)+Math.random()*.3,y:.45+Math.random()*.2,l:1,c:0});
+}
+window.TTGame={like,gift};
+if(window.LIVE){(function c(){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=()=>S.live=true;ws.onclose=()=>{S.live=false;setTimeout(c,3000);};
+  ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.type==='like')like(m.team,m.n);else if(m.type==='gift')gift(m.team,m.coins,m.name,m.user);}catch(_){}};})();}
+
+function reset(){S.pos=.5;S.vel=0;S.win=-1;S.fx=[];S.boost=[0,0];S.frz=[0,0];}
+rst.onclick=()=>{S.sc=[0,0];S.likes=[0,0];reset();};
+tm.onclick=()=>{tsel^=1;tm.textContent=tsel?'Команда: 💙 голубые':'Команда: 🩷 розовые';};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>gift(tsel,+b.dataset.c,'Тест',''));
+auto.onclick=e=>{S.auto=!S.auto;e.target.style.background=S.auto?'rgba(255,255,255,.35)':'';};
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();like((e.clientX-r.left)/r.width<S.pos?0:1,1);});
+
+function man(x,y,sz,col,dir,push,t){ctx.save();ctx.translate(x,y);ctx.scale(dir,1);const b=Math.sin(t*14)*push*sz*.04;
+  ctx.fillStyle=col;ctx.fillRect(-sz*.22,-sz*.1+b,sz*.44,sz*.5);
+  ctx.fillStyle='#e8b08a';ctx.fillRect(-sz*.2,-sz*.55+b,sz*.4,sz*.4);
+  ctx.fillStyle='#2b1a14';ctx.fillRect(-sz*.22,-sz*.6+b,sz*.44,sz*.14);
+  ctx.fillStyle='#000';ctx.fillRect(sz*.04,-sz*.4+b,sz*.07,sz*.07);
+  ctx.fillStyle='#e8b08a';ctx.fillRect(sz*.1,-sz*.05+b,sz*(.35+push*.15),sz*.12);
+  ctx.fillStyle=col;ctx.fillRect(-sz*.22,sz*.4,sz*.16,sz*.3);ctx.fillRect(sz*.06,sz*.4+b*.5,sz*.2,sz*.3);ctx.restore();}
+function box(x,y,w,h,col,n,name,right){const u=W/500;ctx.fillStyle='rgba(20,20,35,.85)';ctx.fillRect(x,y,w,h);ctx.fillStyle=col;
+  const nw=w*.3;ctx.fillRect(right?x:x+nw,y,w-nw,h);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font=`bold ${15*u}px system-ui`;
+  ctx.fillText(n,right?x+w-nw/2:x+nw/2,y+h/2);ctx.font=`bold ${11*u}px system-ui`;ctx.fillText(name,right?x+(w-nw)/2:x+nw+(w-nw)/2,y+h/2);}
+
+let last=performance.now(),T=0,aT=0;
+function frame(now){
+  const dt=Math.min((now-last)/1000,.05);last=now;T+=dt;
+  if(S.auto){aT+=dt;while(aT>.05){aT-=.05;if(Math.random()<.5)like(Math.random()<.5?0:1,1+(Math.random()*3|0));
+    if(Math.random()<.012){const r=Math.random(),c=r<.6?3:r<.8?20:r<.92?100:r<.98?300:1500;gift(Math.random()<.5?0:1,c,'Авто','зритель');}}}
+  if(S.win<0){S.pos+=S.vel*dt*60;S.vel*=.9;S.pos+=(.5-S.pos)*.004;
+    if(S.pos>=.97){S.win=0;S.sc[0]++;S.winT=T;}if(S.pos<=.03){S.win=1;S.sc[1]++;S.winT=T;}}
+  else if(T-S.winT>3)reset();
+  S.shake*=.9;S.flash*=.9;S.banT-=dt;
+  for(let i=0;i<2;i++){S.boost[i]=Math.max(0,S.boost[i]-dt);S.frz[i]=Math.max(0,S.frz[i]-dt);}
+  S.feed.forEach(f=>f.l-=dt);S.feed=S.feed.filter(f=>f.l>0);
+
+  const u=W/500,top=H*.2,bh=H*.5,px=S.pos*W;
+  ctx.save();ctx.clearRect(0,0,W,H);if(S.shake>.5)ctx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);
+  ctx.fillStyle='#ff3fb4';ctx.fillRect(0,top,px,bh);ctx.fillStyle='#12c8f0';ctx.fillRect(px,top,W-px,bh);
+  const g=ctx.createLinearGradient(0,top,0,top+bh);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');ctx.fillStyle=g;ctx.fillRect(0,top,W,bh);
+  ctx.fillStyle='rgba(10,10,25,.85)';
+  crowd.forEach(c=>{const hh=c.h*H*(1+Math.sin(T*6+c.s)*.08),cx=c.x*W;ctx.fillRect(cx-W*.02,top+bh-hh,W*.04,hh);ctx.beginPath();ctx.arc(cx,top+bh-hh,W*.02,0,7);ctx.fill();});
+  // заморозка
+  ctx.textAlign='center';
+  if(S.frz[0]>0){ctx.fillStyle='rgba(200,245,255,.5)';ctx.fillRect(0,top,px,bh);ctx.font=`${40*u}px system-ui`;ctx.fillText('❄️',px/2,top+bh*.3);}
+  if(S.frz[1]>0){ctx.fillStyle='rgba(200,245,255,.5)';ctx.fillRect(px,top,W-px,bh);ctx.font=`${40*u}px system-ui`;ctx.fillText('❄️',px+(W-px)/2,top+bh*.3);}
+  // молния
+  ctx.strokeStyle='#fff';ctx.lineWidth=3*u;ctx.shadowColor='#fff';ctx.shadowBlur=18;ctx.beginPath();let y=top,x=px;ctx.moveTo(x,y);
+  while(y<top+bh){y+=bh/10;x=px+(Math.random()-.5)*W*.03*(1+Math.abs(S.vel)*40);ctx.lineTo(x,y);}ctx.stroke();ctx.shadowBlur=0;
+  const sz=W*.38,fy=top+bh*.68,pu=Math.min(Math.abs(S.vel)*60,1);
+  man(Math.max(px-sz*.55,sz*.3),fy,sz,'#2a3fa8',1,S.vel>0?1:.3,T);man(Math.min(px+sz*.55,W-sz*.3),fy,sz,'#eee',-1,S.vel<0?1:.3,T);
+  S.fx=S.fx.filter(f=>(f.l-=dt*1.4)>0);
+  S.fx.forEach(f=>{ctx.globalAlpha=f.l;ctx.fillStyle=f.c?(f.t?'#7df':'#f9d'):'#ffd23f';ctx.beginPath();ctx.arc(f.x*W,(f.y-(1-f.l)*.2)*H,(f.c?6:12)*u,0,7);ctx.fill();});ctx.globalAlpha=1;
+  // HUD
+  ctx.textBaseline='middle';
+  box(10*u,top+10*u,155*u,36*u,'#ff3fb4',S.sc[0],S.names[0],false);box(W-165*u,top+10*u,155*u,36*u,'#12c8f0',S.sc[1],S.names[1],true);
+  ctx.textAlign='center';ctx.fillStyle=S.live?'#e11':'#666';ctx.fillRect(W/2-26*u,top+16*u,52*u,22*u);ctx.fillStyle='#fff';ctx.font=`bold ${11*u}px system-ui`;ctx.fillText(S.live?'LIVE':'DEMO',W/2,top+27*u);
+  ctx.font=`bold ${12*u}px system-ui`;ctx.textAlign='left';if(S.boost[0]>0)ctx.fillText('⚡x2 '+Math.ceil(S.boost[0])+'с',14*u,top+60*u);
+  ctx.textAlign='right';if(S.boost[1]>0)ctx.fillText('⚡x2 '+Math.ceil(S.boost[1])+'с',W-14*u,top+60*u);
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.textAlign='left';ctx.fillText('ЛАЙКИ '+S.likes[0],14*u,top+bh-12*u);ctx.textAlign='right';ctx.fillText('ЛАЙКИ '+S.likes[1],W-14*u,top+bh-12*u);
+  // лента подарков
+  ctx.textAlign='center';ctx.font=`bold ${12*u}px system-ui`;
+  S.feed.forEach((f,i)=>{ctx.globalAlpha=Math.min(1,f.l);ctx.fillStyle=f.t?'#12c8f0':'#ff3fb4';ctx.fillText('🎁 '+f.s,W/2,top+80*u+i*18*u);});ctx.globalAlpha=1;
+  // баннер эффекта
+  if(S.banT>0){ctx.globalAlpha=Math.min(1,S.banT);ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,top+bh*.38,W,44*u);ctx.fillStyle='#ffd23f';ctx.font=`bold ${24*u}px system-ui`;ctx.textAlign='center';ctx.fillText(S.ban,W/2,top+bh*.38+22*u);ctx.globalAlpha=1;}
+  // шапка и легенда
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font=`bold ${15*u}px system-ui`;ctx.fillText('Пиши «1» или «2» в чат, жми ❤️ и дари подарки!',W/2,top-34*u);
+  ctx.font=`bold ${12*u}px system-ui`;ctx.textAlign='left';
+  [['🌹 1–9 монет','толчок'],['⚡ 10–49','лайки x2 на 8 сек'],['❄️ 50–199','заморозка соперника'],['💥 200–999','мега-удар'],['🏆 1000+','мгновенная победа']].forEach((r,i)=>{
+    ctx.fillStyle='#ffd23f';ctx.fillText(r[0],16*u,top+bh+22*u+i*19*u);ctx.fillStyle='#fff';ctx.fillText(r[1],150*u,top+bh+22*u+i*19*u);});
+  if(S.win>=0){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,top+bh*.55,W,bh*.22);ctx.fillStyle=S.win?'#12c8f0':'#ff3fb4';ctx.font=`bold ${32*u}px system-ui`;ctx.textAlign='center';ctx.fillText('ПОБЕДА: '+S.names[S.win],W/2,top+bh*.66);}
+  if(S.flash>.1){ctx.fillStyle=`rgba(255,255,255,${S.flash*.3})`;ctx.fillRect(0,0,W,H);}
+  ctx.restore();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
